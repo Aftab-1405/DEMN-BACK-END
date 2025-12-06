@@ -220,8 +220,11 @@ class ProductionConfig(Config):
 
     # SECURITY: CORS origins MUST be explicitly set in production
     # NEVER use '*' with credentials enabled - this will cause CSRF vulnerabilities
-    # Example: CORS_ORIGINS = ['https://yourdomain.com', 'https://www.yourdomain.com']
-    # Set via environment variable: CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
+    CORS_ORIGINS = [
+        "https://demn-frontend.vercel.app",
+        "https://demn-frontend-git-main-aftab-1405s-projects.vercel.app",
+        "https://demn-frontend-lgg3nnwfd-aftab-1405s-projects.vercel.app",
+    ]
 
     # Security: Enforce secret keys are set in production
     def __init__(self):
@@ -230,15 +233,6 @@ class ProductionConfig(Config):
             raise ValueError("SECRET_KEY must be set in production environment")
         if self.JWT_SECRET_KEY == "jwt-secret-key-change-in-production":  # noqa: S105
             raise ValueError("JWT_SECRET_KEY must be set in production environment")
-
-        # SECURITY: Validate CORS configuration in production
-        cors_origins = os.getenv("CORS_ORIGINS", "*").split(",")
-        if "*" in cors_origins or cors_origins == ["*"]:
-            raise ValueError(
-                "CORS_ORIGINS must be explicitly set in production (not '*'). "
-                "Set the CORS_ORIGINS environment variable to your frontend domain(s). "
-                "Example: CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com"
-            )
 
 
 config = {
