@@ -381,37 +381,48 @@ All AI prompts are managed in `app/prompts/gemini_prompts.py`:
 
 ### Fact-Checking Workflow
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    CONTENT UPLOAD FLOW                          │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  1. PRE-PROCESSING (Parallel)                                   │
-│     ├── Extract text/speech from media                          │
-│     └── Run content moderation check                            │
-│                                                                 │
-│  2. UPLOAD & CREATE                                             │
-│     ├── Validate processing token                               │
-│     ├── Save file and create database record                    │
-│     └── Dispatch fact-check Celery task                         │
-│                                                                 │
-│  3. FACT-CHECK TASK (Background)                                │
-│     ├── Check Redis cache for pre-extracted content             │
-│     ├── Content-Caption Relevance Check ──┬── Mismatch? → Flag  │
-│     │                                     └── Match? → Continue │
-│     ├── Check for no content → Auto-publish as "no_claims"      │
-│     ├── Holistic Verification (classification + fact-check)     │
-│     │   ├── Personal content → Auto-publish                     │
-│     │   └── Factual content → Verify with Google Search         │
-│     │       ├── Extract grounding metadata from response        │
-│     │       ├── Validate source URLs (parallel HEAD requests)   │
-│     │       └── Filter out broken/invalid URLs                  │
-│     └── Save results and update status                          │
-│                                                                 │
-│  4. SSE STATUS UPDATES                                          │
-│     └── Real-time progress via Redis pub/sub                    │
-│                                                                 │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph PRE["1. PRE-PROCESSING (Parallel)"]
+        A1[Extract text/speech from media]
+        A2[Run content moderation check]
+    end
+
+    subgraph UPLOAD["2. UPLOAD & CREATE"]
+        B1[Validate processing token]
+        B2[Save file and create database record]
+        B3[Dispatch fact-check Celery task]
+        B1 --> B2 --> B3
+    end
+
+    subgraph FACTCHECK["3. FACT-CHECK TASK (Background)"]
+        C1[Check Redis cache for pre-extracted content]
+        C2{Content-Caption Relevance Check}
+        C3[Check for no content]
+        C4{Holistic Verification}
+        C5[Save results and update status]
+
+        C1 --> C2
+        C2 -->|Mismatch| FLAG[Flag Content]
+        C2 -->|Match| C3
+        C3 -->|No content| PUBLISH1["Auto-publish as 'no_claims'"]
+        C3 -->|Has content| C4
+        C4 -->|Personal content| PUBLISH2[Auto-publish]
+        C4 -->|Factual content| VERIFY[Verify with Google Search]
+        VERIFY --> EXTRACT[Extract grounding metadata]
+        EXTRACT --> VALIDATE[Validate source URLs]
+        VALIDATE --> FILTER[Filter out broken/invalid URLs]
+        FILTER --> C5
+        FLAG --> C5
+        PUBLISH1 --> C5
+        PUBLISH2 --> C5
+    end
+
+    subgraph SSE["4. SSE STATUS UPDATES"]
+        D1[Real-time progress via Redis pub/sub]
+    end
+
+    PRE --> UPLOAD --> FACTCHECK --> SSE
 ```
 
 ### Grounding & Source Validation
@@ -703,65 +714,48 @@ gunicorn -w 4 -b 0.0.0.0:5000 "run:app"
 
 ### Current Architecture
 
-```
-                                    ┌─────────────────┐
-                                    │   Frontend      │
-                                    │  (React/Vite)   │
-                                    └────────┬────────┘
-                                             │
-                                             ▼
-                                    ┌─────────────────┐
-                                    │   Flask API     │
-                                    │   (run.py)      │
-                                    └────────┬────────┘
-                                             │
-                 ┌───────────────────────────┼───────────────────────────┐
-                 │                           │                           │
-                 ▼                           ▼                           ▼
-        ┌─────────────────┐        ┌─────────────────┐        ┌─────────────────┐
-        │   PostgreSQL    │        │     Redis       │        │  Celery Worker  │
-        │   (Database)    │        │   (Cache/MQ)    │        │  (Background)   │
-        └─────────────────┘        └─────────────────┘        └────────┬────────┘
-                                                                       │
-                                                              ┌────────┴────────┐
-                                                              │   Gemini API    │
-                                                              │   (Google AI)   │
-                                                              └─────────────────┘
+```mermaid
+flowchart TD
+    FRONTEND["Frontend<br/>(React/Vite)"] --> FLASK["Flask API<br/>(run.py)"]
+
+    FLASK --> POSTGRES[("PostgreSQL<br/>(Database)")]
+    FLASK --> REDIS[("Redis<br/>(Cache/MQ)")]
+    FLASK --> CELERY["Celery Worker<br/>(Background)"]
+
+    CELERY --> GEMINI["Gemini API<br/>(Google AI)"]
 ```
 
 ### Gemini Service Architecture
 
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                              GeminiService (Facade)                          │
-│                                  service.py                                  │
-├──────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐            │
-│  │ ImageTextExtractor│  │ SpeechExtractor  │  │ ContentClassifier│           │
-│  │  (OCR)            │  │  (Transcription) │  │  (Personal/Fact) │           │
-│  └────────┬─────────┘  └────────┬─────────┘  └────────┬─────────┘            │
-│           │                     │                     │                      │
-│  ┌────────┴─────────┐  ┌────────┴─────────┐  ┌────────┴─────────┐            │
-│  │ HolisticVerifier │  │ RelevanceChecker │  │  ContentSearch   │            │
-│  │ (Fact-check +    │  │ (Caption match)  │  │  (Semantic)      │            │
-│  │  URL validation) │  │                  │  │                  │            │
-│  └────────┬─────────┘  └────────┬─────────┘  └────────┬─────────┘            │
-│           │                     │                     │                      │
-│           └─────────────────────┴─────────────────────┘                      │
-│                                 │                                            │
-│                    ┌────────────┴────────────┐                               │
-│                    │     GeminiBaseService   │                               │
-│                    │  (Rate limits, retries, │                               │
-│                    │   model failover)       │                               │
-│                    └────────────┬────────────┘                               │
-│                                 │                                            │
-│                    ┌────────────┴────────────┐                               │
-│                    │   Centralized Prompts   │                               │
-│                    │  (gemini_prompts.py)    │                               │
-│                    └─────────────────────────┘                               │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph FACADE["GeminiService (Facade) - service.py"]
+        direction TB
+
+        subgraph EXTRACTORS["Extractors"]
+            IMG["ImageTextExtractor<br/>(OCR)"]
+            SPEECH["SpeechExtractor<br/>(Transcription)"]
+            CLASS["ContentClassifier<br/>(Personal/Fact)"]
+        end
+
+        subgraph PROCESSORS["Processors"]
+            HOLISTIC["HolisticVerifier<br/>(Fact-check + URL validation)"]
+            RELEVANCE["RelevanceChecker<br/>(Caption match)"]
+            SEARCH["ContentSearch<br/>(Semantic)"]
+        end
+
+        IMG --> HOLISTIC
+        SPEECH --> RELEVANCE
+        CLASS --> SEARCH
+
+        HOLISTIC --> BASE
+        RELEVANCE --> BASE
+        SEARCH --> BASE
+
+        BASE["GeminiBaseService<br/>(Rate limits, retries, model failover)"]
+
+        BASE --> PROMPTS["Centralized Prompts<br/>(gemini_prompts.py)"]
+    end
 ```
 
 ### Future Improvements
