@@ -22,7 +22,7 @@ class Config:
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
 
     # ─── DATABASE FLOW: Connection Setup ─── Parse DATABASE_URL, fix postgres:// → postgresql:// for SQLAlchemy
-    _db_url = os.getenv("DATABASE_URL", "sqlite:///india.db")
+    _db_url = os.getenv("DATABASE_URL", "sqlite:///demn.db")
 
     if _db_url and _db_url.startswith("postgres://"):
         _db_url = _db_url.replace("postgres://", "postgresql://", 1)
@@ -74,8 +74,8 @@ class Config:
     MAX_URL_PATH_LENGTH = 2048
 
     # Fact-checking Configuration
-    ENABLE_FACT_CHECKING = True
-    FACT_CHECK_TIMEOUT = 30  # seconds
+    ENABLE_FACT_CHECKING = os.getenv("ENABLE_FACT_CHECKING", "true").lower() == "true"
+    FACT_CHECK_TIMEOUT = int(os.getenv("FACT_CHECK_TIMEOUT", "30"))  # seconds
 
     # Logging Configuration
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
