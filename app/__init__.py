@@ -264,35 +264,19 @@ def create_app(config_name="default"):
             supports_credentials = False
 
     # Add Vercel preview URL pattern support for production
-    # Vercel preview URLs follow pattern: https://{project}-{hash}-{username}.vercel.app
+    # Flask-CORS supports compiled regex patterns in the origins list
     import re
 
-    vercel_preview_pattern = re.compile(
-        r"^https://demn-frontend(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
-    )
+    # Build effective origins list with regex pattern for Vercel preview URLs
+    effective_origins = list(cors_origins)  # Copy the list
 
-    def cors_origin_callback(origin):
-        """
-        Dynamic origin validation that supports:
-        1. Explicitly listed origins in CORS_ORIGINS
-        2. Vercel preview URL patterns (demn-frontend-*-aftab-1405s-projects.vercel.app)
-        """
-        if origin is None:
-            return None
-
-        # Check explicit list first
-        if origin in cors_origins:
-            return origin
-
-        # Check Vercel preview URL pattern (only in production)
-        if not app.config.get("DEBUG") and vercel_preview_pattern.match(origin):
-            app.logger.info(f"[CORS] Allowing Vercel preview URL: {origin}")
-            return origin
-
-        return None
-
-    # Use callback for dynamic origin validation in production, static list in development
-    effective_origins = cors_origin_callback if not app.config.get("DEBUG") else cors_origins
+    # Add regex pattern for Vercel preview URLs (matches any demn-frontend-*-aftab-1405s-projects.vercel.app)
+    if not app.config.get("DEBUG"):
+        vercel_preview_pattern = re.compile(
+            r"^https://demn-frontend(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
+        )
+        effective_origins.append(vercel_preview_pattern)
+        app.logger.info("[CORS] Added Vercel preview URL pattern for dynamic deployments")
 
     CORS(
         app,
