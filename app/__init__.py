@@ -118,52 +118,7 @@ def create_app(config_name="default"):
                 return jsonify({"error": "Request payload too large"}), 413
 
     # ─── APP INITIALIZATION FLOW: Security ─── CSRF protection via Origin header validation (OWASP pattern for stateless APIs)
-    # Vercel preview URL pattern for CSRF validation
-    import re as re_module
-
-    vercel_csrf_pattern = re_module.compile(
-        r"^demn-frontend(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
-    )
-
-    @app.before_request
-    def validate_origin_header():  # NOSONAR
-        from flask import request
-
-        if request.method in ["POST", "PUT", "DELETE", "PATCH"]:
-            if not request.path.startswith("/api/"):
-                return
-
-            if not app.config.get("DEBUG") or "*" not in cors_origins:
-                origin = request.headers.get("Origin") or request.headers.get("Referer")
-
-                if origin:
-                    from urllib.parse import urlparse
-
-                    origin_host = urlparse(origin).netloc
-
-                    allowed = False
-                    for allowed_origin in cors_origins:
-                        if allowed_origin == "*":
-                            allowed = True
-                            break
-                        allowed_host = (
-                            urlparse(allowed_origin).netloc
-                            if "://" in allowed_origin
-                            else allowed_origin
-                        )
-                        if origin_host == allowed_host:
-                            allowed = True
-                            break
-
-                    # Also check Vercel preview URL pattern
-                    if not allowed and vercel_csrf_pattern.match(origin_host):
-                        allowed = True
-
-                    if not allowed:
-                        app.logger.warning(
-                            f"[CSRF] Blocked request from unauthorized origin: {origin}"
-                        )
-                        return jsonify({"error": "Origin not allowed"}), 403
+    # Note: This will be set up after CORS configuration to use effective_origins
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(line_buffering=True)
@@ -248,6 +203,9 @@ def create_app(config_name="default"):
     # ─── APP INITIALIZATION FLOW: Step 8/8 ─── Configure CORS (validate wildcard origins, enable credentials)
     cors_origins = app.config.get("CORS_ORIGINS", ["*"])
 
+    app.logger.info(f"[CORS] Configured origins: {cors_origins}")
+    app.logger.info(f"[CORS] DEBUG mode: {app.config.get('DEBUG')}")
+
     supports_credentials = True
     if "*" in cors_origins:
         if not app.config.get("DEBUG"):
@@ -277,6 +235,8 @@ def create_app(config_name="default"):
         )
         effective_origins.append(vercel_preview_pattern)
         app.logger.info("[CORS] Added Vercel preview URL pattern for dynamic deployments")
+    
+    app.logger.info(f"[CORS] Effective origins count: {len(effective_origins)} (includes regex patterns)")
 
     CORS(
         app,
@@ -290,6 +250,62 @@ def create_app(config_name="default"):
             }
         },
     )
+
+    # ─── APP INITIALIZATION FLOW: Security ─── CSRF protection via Origin header validation (OWASP pattern for stateless APIs)
+    # This runs after CORS is configured so we can use effective_origins
+    @app.before_request
+    def validate_origin_header():  # NOSONAR
+        from flask import request
+        from urllib.parse import urlparse
+
+        # Skip validation for OPTIONS (preflight) requests - CORS handles these
+        if request.method == "OPTIONS":
+            return
+
+        # Only validate state-changing methods on API routes
+        if request.method in ["POST", "PUT", "DELETE", "PATCH"]:
+            if not request.path.startswith("/api/"):
+                return
+
+            # Skip validation in DEBUG mode if wildcard is allowed
+            if app.config.get("DEBUG") and "*" in cors_origins:
+                return
+
+            origin = request.headers.get("Origin") or request.headers.get("Referer")
+
+            if origin:
+                origin_host = urlparse(origin).netloc
+                origin_full = origin  # Keep full URL for regex matching
+
+                allowed = False
+
+                # Check against effective_origins (includes regex patterns)
+                for allowed_origin in effective_origins:
+                    if allowed_origin == "*":
+                        allowed = True
+                        break
+
+                    # Handle regex patterns (compiled regex objects)
+                    if isinstance(allowed_origin, re.Pattern):
+                        if allowed_origin.match(origin_full):
+                            allowed = True
+                            break
+                    else:
+                        # Handle string origins
+                        allowed_host = (
+                            urlparse(allowed_origin).netloc
+                            if "://" in allowed_origin
+                            else allowed_origin
+                        )
+                        if origin_host == allowed_host:
+                            allowed = True
+                            break
+
+                if not allowed:
+                    app.logger.warning(
+                        f"[CSRF] Blocked request from unauthorized origin: {origin}"
+                    )
+                    return jsonify({"error": "Origin not allowed"}), 403
 
     # ─── AUTH FLOW: JWT Manager Init ─── Initialize JWT manager, register error handlers
     jwt = JWTManager(app)
