@@ -220,11 +220,20 @@ class ProductionConfig(Config):
 
     # SECURITY: CORS origins MUST be explicitly set in production
     # NEVER use '*' with credentials enabled - this will cause CSRF vulnerabilities
-    CORS_ORIGINS = [
-        "https://demn-frontend.vercel.app",
-        "https://demn-frontend-git-main-aftab-1405s-projects.vercel.app",
-        "https://demn-frontend-lgg3nnwfd-aftab-1405s-projects.vercel.app",
-    ]
+    # Priority: 1) CORS_ORIGINS env var if set, 2) fallback to known Vercel domains
+    _cors_env = os.getenv("CORS_ORIGINS", "")
+    CORS_ORIGINS = (
+        [origin.strip() for origin in _cors_env.split(",") if origin.strip()]
+        if _cors_env
+        else [
+            # Main production domain
+            "https://demn-frontend.vercel.app",
+            # Git branch preview URLs
+            "https://demn-frontend-git-main-aftab-1405s-projects.vercel.app",
+            # Vercel deployment preview URLs (pattern: demn-frontend-*-aftab-1405s-projects.vercel.app)
+            "https://demn-frontend-lgg3nnwfd-aftab-1405s-projects.vercel.app",
+        ]
+    )
 
     # Security: Enforce secret keys are set in production
     def __init__(self):

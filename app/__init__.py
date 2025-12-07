@@ -118,6 +118,13 @@ def create_app(config_name="default"):
                 return jsonify({"error": "Request payload too large"}), 413
 
     # ─── APP INITIALIZATION FLOW: Security ─── CSRF protection via Origin header validation (OWASP pattern for stateless APIs)
+    # Vercel preview URL pattern for CSRF validation
+    import re as re_module
+
+    vercel_csrf_pattern = re_module.compile(
+        r"^demn-frontend(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
+    )
+
     @app.before_request
     def validate_origin_header():  # NOSONAR
         from flask import request
@@ -147,6 +154,10 @@ def create_app(config_name="default"):
                         if origin_host == allowed_host:
                             allowed = True
                             break
+
+                    # Also check Vercel preview URL pattern
+                    if not allowed and vercel_csrf_pattern.match(origin_host):
+                        allowed = True
 
                     if not allowed:
                         app.logger.warning(
@@ -252,11 +263,42 @@ def create_app(config_name="default"):
             )
             supports_credentials = False
 
+    # Add Vercel preview URL pattern support for production
+    # Vercel preview URLs follow pattern: https://{project}-{hash}-{username}.vercel.app
+    import re
+
+    vercel_preview_pattern = re.compile(
+        r"^https://demn-frontend(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
+    )
+
+    def cors_origin_callback(origin):
+        """
+        Dynamic origin validation that supports:
+        1. Explicitly listed origins in CORS_ORIGINS
+        2. Vercel preview URL patterns (demn-frontend-*-aftab-1405s-projects.vercel.app)
+        """
+        if origin is None:
+            return None
+
+        # Check explicit list first
+        if origin in cors_origins:
+            return origin
+
+        # Check Vercel preview URL pattern (only in production)
+        if not app.config.get("DEBUG") and vercel_preview_pattern.match(origin):
+            app.logger.info(f"[CORS] Allowing Vercel preview URL: {origin}")
+            return origin
+
+        return None
+
+    # Use callback for dynamic origin validation in production, static list in development
+    effective_origins = cors_origin_callback if not app.config.get("DEBUG") else cors_origins
+
     CORS(
         app,
         resources={
             r"/api/*": {
-                "origins": cors_origins,
+                "origins": effective_origins,
                 "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
                 "allow_headers": ["Content-Type", "Authorization"],
                 "expose_headers": ["Content-Type", "Authorization"],
