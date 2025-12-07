@@ -226,12 +226,13 @@ class ProductionConfig(Config):
         [origin.strip() for origin in _cors_env.split(",") if origin.strip()]
         if _cors_env
         else [
-            # Main production domain
+            # Pre-production domains
+            "https://demn-frontend-pre-prod.vercel.app",
+            "https://demn-frontend-pre-prod-git-main-aftab-1405s-projects.vercel.app",
+            "https://demn-frontend-pre-prod-fp2q1pbcy-aftab-1405s-projects.vercel.app",
+            # Legacy production domains (kept for backward compatibility)
             "https://demn-frontend.vercel.app",
-            # Git branch preview URLs
             "https://demn-frontend-git-main-aftab-1405s-projects.vercel.app",
-            # Vercel deployment preview URLs (pattern: demn-frontend-*-aftab-1405s-projects.vercel.app)
-            "https://demn-frontend-lgg3nnwfd-aftab-1405s-projects.vercel.app",
         ]
     )
 

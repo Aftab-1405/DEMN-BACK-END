@@ -228,13 +228,24 @@ def create_app(config_name="default"):
     # Build effective origins list with regex pattern for Vercel preview URLs
     effective_origins = list(cors_origins)  # Copy the list
 
-    # Add regex pattern for Vercel preview URLs (matches any demn-frontend-*-aftab-1405s-projects.vercel.app)
+    # Add regex pattern for Vercel preview URLs
+    # Matches:
+    # - Base domains: demn-frontend-pre-prod.vercel.app, demn-frontend.vercel.app
+    # - Preview URLs: demn-frontend[-pre-prod](-[a-z0-9]+)*-aftab-1405s-projects.vercel.app
     if not app.config.get("DEBUG"):
+        # Pattern 1: Base pre-prod domain (demn-frontend-pre-prod.vercel.app)
+        vercel_base_pattern = re.compile(
+            r"^https://demn-frontend-pre-prod\.vercel\.app$"
+        )
+        effective_origins.append(vercel_base_pattern)
+        
+        # Pattern 2: Preview URLs with deployment hash
+        # Matches: demn-frontend[-pre-prod](-[a-z0-9]+)*-aftab-1405s-projects.vercel.app
         vercel_preview_pattern = re.compile(
-            r"^https://demn-frontend(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
+            r"^https://demn-frontend(-pre-prod)?(-[a-z0-9]+)*-aftab-1405s-projects\.vercel\.app$"
         )
         effective_origins.append(vercel_preview_pattern)
-        app.logger.info("[CORS] Added Vercel preview URL pattern for dynamic deployments")
+        app.logger.info("[CORS] Added Vercel URL patterns (base + preview URLs with pre-prod support)")
     
     app.logger.info(f"[CORS] Effective origins count: {len(effective_origins)} (includes regex patterns)")
 
@@ -556,6 +567,28 @@ def create_app(config_name="default"):
                 )
                 return response
 
+        except Exception as e:
+            return {"status": "error", "message": str(e)}, 503
+
+    @app.route("/api/health/cors")
+    def cors_health_check():
+        """Check CORS configuration"""
+        try:
+            cors_config = {
+                "status": "ok",
+                "debug_mode": app.config.get("DEBUG", False),
+                "cors_origins": cors_origins,
+                "effective_origins_count": len(effective_origins),
+                "supports_credentials": supports_credentials,
+                "note": "This endpoint shows CORS configuration for debugging",
+            }
+            # Don't expose regex patterns in production for security
+            if app.config.get("DEBUG"):
+                cors_config["effective_origins"] = [
+                    str(origin) if not isinstance(origin, re.Pattern) else f"<regex: {origin.pattern}>"
+                    for origin in effective_origins
+                ]
+            return cors_config
         except Exception as e:
             return {"status": "error", "message": str(e)}, 503
 
