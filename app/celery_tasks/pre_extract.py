@@ -39,9 +39,27 @@ def pre_extract_content_task(self, processing_token, file_path, content_type):
             state="PROGRESS", meta={"status": status, "progress": progress}
         )
 
+    # Normalize and validate file path
+    import os
+    file_path = os.path.normpath(file_path)
+
     logger_print(f"[PRE-EXTRACT] Starting extraction for token: {processing_token}")
     logger_print(f"[PRE-EXTRACT] File: {file_path}")
     logger_print(f"[PRE-EXTRACT] Content type: {content_type}")
+
+    # Check file exists before processing
+    if not os.path.exists(file_path):
+        logger_print(f"[PRE-EXTRACT] ERROR: File not found: {file_path}")
+        return {
+            "success": False,
+            "error": f"File not found: {file_path}",
+            "moderation_error": {
+                "error": "File not found",
+                "violations": ["file_not_found"],
+                "message": "The uploaded file could not be found. Please try again.",
+                "reason": "File may have been deleted or not saved correctly",
+            },
+        }
 
     token_user_id = None
     token_parts = processing_token.split("_", 1)

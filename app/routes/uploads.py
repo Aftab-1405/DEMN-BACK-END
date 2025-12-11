@@ -201,6 +201,21 @@ def pre_process_content():
 
         file.save(temp_path)
 
+        # Ensure file is flushed to disk (Windows race condition fix)
+        try:
+            with open(temp_path, "rb") as f:
+                os.fsync(f.fileno())
+        except OSError as sync_err:
+            logger.warning(f"[PRE-PROCESS] File sync warning: {sync_err}")
+
+        # Normalize path for cross-platform compatibility
+        temp_path = os.path.normpath(temp_path)
+
+        # Verify file exists before dispatching task
+        if not os.path.exists(temp_path):
+            logger.error(f"[PRE-PROCESS] File not found after save: {temp_path}")
+            return jsonify({"error": "File save failed. Please try again."}), 500
+
         logger.info(f"[PRE-PROCESS] File saved to temp: {temp_path}")
         logger.debug(f"[PRE-PROCESS] Processing token: {processing_token}")
         logger.debug(f"[PRE-PROCESS] Content type: {content_type}")
