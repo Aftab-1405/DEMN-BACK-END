@@ -5,11 +5,9 @@ This file defines all available Gemini models, their rate limits, and task-to-mo
 Easy to update when switching models or adjusting limits.
 
 Available Models (Free Tier):
-- Gemini 2.5 Pro: High-quality, low RPM (2), best for critical verification
+- Gemini 3 Pro: High-quality, low RPM (2), best for critical verification
 - Gemini 2.5 Flash: Balanced quality/speed (10 RPM), for standard fact-checking
 - Gemini 2.5 Flash-Lite: Faster, higher limits (15 RPM), for quick tasks
-- Gemini 2.0 Flash: Fast, high TPM (1M), for bulk operations
-- Gemini 2.0 Flash-Lite: Fastest, highest RPM (30), for lightweight tasks
 """
 
 import logging
@@ -22,7 +20,7 @@ logger = logging.getLogger(__name__)
 # ===========================
 # Single source of truth - loaded from .env via config.py
 # This value is used as the default for all models unless overridden per-model
-DEFAULT_MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "8192"))
+GEMINI_MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "8192"))
 
 # ===========================
 # MODEL NAME CONSTANTS
@@ -30,11 +28,7 @@ DEFAULT_MAX_OUTPUT_TOKENS = int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "8192"))
 
 MODEL_PRO_2_5 = "gemini-2.5-pro"
 MODEL_FLASH_2_5 = "gemini-2.5-flash"
-MODEL_FLASH_2_5_PREVIEW = "gemini-2.5-flash-preview"
 MODEL_FLASH_LITE_2_5 = "gemini-2.5-flash-lite"
-MODEL_FLASH_LITE_2_5_PREVIEW = "gemini-2.5-flash-lite-preview"
-MODEL_FLASH_2_0 = "gemini-2.0-flash"
-MODEL_FLASH_LITE_2_0 = "gemini-2.0-flash-lite"
 
 # ===========================
 # MODEL DEFINITIONS
@@ -43,66 +37,31 @@ MODEL_FLASH_LITE_2_0 = "gemini-2.0-flash-lite"
 GEMINI_MODELS = {
     # High-quality model for critical verification tasks
     MODEL_PRO_2_5: {
-        "rpm": 2,  # Requests Per Minute
-        "rpd": 50,  # Requests Per Day
-        "tpm": 125000,  # Tokens Per Minute
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+        "rpm": 5,  # Requests Per Minute
+        "rpd": 100,  # Requests Per Day
+        "tpm": 250000,  # Tokens Per Minute
+        "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
         "priority": "critical",
-        "description": "Highest quality model for critical fact-checking and complex verification",
+        "description": "Gemini 2.5 Pro - Highest quality model for critical fact-checking and complex verification",
     },
     # Balanced model for standard fact-checking
     MODEL_FLASH_2_5: {
         "rpm": 10,
         "rpd": 250,
         "tpm": 250000,
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+        "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
         "priority": "high",
         "description": "Balanced quality and speed for standard fact-checking",
     },
-    # Preview version with same limits
-    MODEL_FLASH_2_5_PREVIEW: {
-        "rpm": 10,
-        "rpd": 250,
-        "tpm": 250000,
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
-        "priority": "high",
-        "description": "Preview version of Flash with latest features",
-    },
+
     # Faster model for quick classification tasks
     MODEL_FLASH_LITE_2_5: {
         "rpm": 15,
         "rpd": 1000,
         "tpm": 250000,
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+        "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
         "priority": "medium",
         "description": "Lighter model for quick classification and simple tasks",
-    },
-    # Preview version
-    MODEL_FLASH_LITE_2_5_PREVIEW: {
-        "rpm": 15,
-        "rpd": 1000,
-        "tpm": 250000,
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
-        "priority": "medium",
-        "description": "Preview version of Flash-Lite",
-    },
-    # Fast model with high token limit for text extraction
-    MODEL_FLASH_2_0: {
-        "rpm": 15,
-        "rpd": 200,
-        "tpm": 1000000,  # 1M tokens/minute!
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
-        "priority": "medium",
-        "description": "Fast model with high token throughput for bulk operations",
-    },
-    # Fastest model for lightweight tasks
-    MODEL_FLASH_LITE_2_0: {
-        "rpm": 30,
-        "rpd": 200,
-        "tpm": 1000000,
-        "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
-        "priority": "low",
-        "description": "Fastest model for lightweight text extraction and simple queries",
     },
 }
 
@@ -111,10 +70,10 @@ GEMINI_MODELS = {
 # ===========================
 
 TASK_MODEL_MAPPING = {
-    # Critical tasks - Use best model (2.5 Pro or 2.5 Flash)
+    # Critical tasks - Use Flash for better rate limits
     "holistic_verification": {
-        "primary": MODEL_FLASH_2_5,  # Use Flash as primary (good balance)
-        "fallback": MODEL_PRO_2_5,  # Fallback to Pro if Flash is rate limited
+        "primary": MODEL_FLASH_2_5,  # Flash for fact-checking (better rate limits)
+        "fallback": MODEL_FLASH_LITE_2_5,  # Fallback to Flash-Lite if Flash is rate limited
         "description": "Full fact-checking with web search",
         "importance": "critical",
     },
@@ -127,44 +86,44 @@ TASK_MODEL_MAPPING = {
     # Medium priority - Use Flash-Lite or 2.0 Flash
     "classification": {
         "primary": MODEL_FLASH_LITE_2_5,  # Fast classification
-        "fallback": MODEL_FLASH_2_0,
+        "fallback": MODEL_FLASH_2_5,
         "description": "Content nature classification (personal/factual)",
         "importance": "medium",
     },
     "text_extraction": {
-        "primary": MODEL_FLASH_LITE_2_0,  # Fastest for OCR
-        "fallback": MODEL_FLASH_2_0,
+        "primary": MODEL_FLASH_LITE_2_5,  # Fastest for OCR
+        "fallback": MODEL_FLASH_2_5,
         "description": "Text extraction from images (OCR)",
         "importance": "medium",
     },
     "speech_extraction": {
-        "primary": MODEL_FLASH_2_0,  # Higher quality for audio
-        "fallback": MODEL_FLASH_LITE_2_0,
+        "primary": MODEL_FLASH_2_5,  # Higher quality for audio
+        "fallback": MODEL_FLASH_LITE_2_5,
         "description": "Speech transcription from videos",
         "importance": "medium",
     },
     # Low priority - Use fastest models
     "search": {
-        "primary": MODEL_FLASH_LITE_2_0,  # Semantic search
+        "primary": MODEL_FLASH_LITE_2_5,  # Semantic search
         "fallback": MODEL_FLASH_LITE_2_5,
         "description": "Semantic content search",
         "importance": "low",
     },
     "comment_suggestion": {
-        "primary": MODEL_FLASH_LITE_2_0,  # Quick suggestions
+        "primary": MODEL_FLASH_LITE_2_5,  # Quick suggestions
         "fallback": MODEL_FLASH_LITE_2_5,
         "description": "AI comment suggestions",
         "importance": "low",
     },
     "content_moderation": {
         "primary": MODEL_FLASH_LITE_2_5,  # Moderation needs some quality
-        "fallback": MODEL_FLASH_2_0,
+        "fallback": MODEL_FLASH_2_5,
         "description": "Content moderation and safety checks",
         "importance": "medium",
     },
     # Reel AI Chat - conversational, needs good quality
     "reel_chat": {
-        "primary": MODEL_FLASH_2_0,  # Good balance for chat
+        "primary": MODEL_FLASH_2_5,  # Good balance for chat
         "fallback": MODEL_FLASH_LITE_2_5,
         "description": "AI chat about reel content and fact-checks",
         "importance": "medium",

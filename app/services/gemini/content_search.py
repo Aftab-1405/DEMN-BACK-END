@@ -105,8 +105,9 @@ class ContentSearch:
                         "explanation": f"No {content_type_filter}s found",
                     }
 
-            # Use centralized prompt - single source of truth
-            narration_prompt = self.service._resolve_prompt(
+            # Get system instruction and user content for narration
+            narration_system_instruction = self.service._resolve_system_instruction("search_narration")
+            narration_user_content = self.service._resolve_prompt(
                 "search_narration",
                 query=query,
                 content_type_filter=content_type_filter or "any",
@@ -115,18 +116,26 @@ class ContentSearch:
 
             narration_tokens = (
                 APIRateLimiter.estimate_tokens(
-                    text=narration_prompt, image_count=0, expected_output=200
+                    text=narration_user_content, image_count=0, expected_output=200
                 )
                 if APIRateLimiter
                 else 500
             )
 
             def run_narration(active_model: str):
+                from google.genai import types
+
                 logger.info(f"[GEMINI] Search narration using model '{active_model}'")
+                
+                config = types.GenerateContentConfig(
+                    system_instruction=narration_system_instruction,
+                )
+                
                 return self.service._retry_with_backoff(
                     self.service.client.models.generate_content,
                     model=active_model,
-                    contents=narration_prompt,
+                    contents=narration_user_content,
+                    config=config,
                     estimated_tokens=narration_tokens,
                     model_name=active_model,
                 )
@@ -142,8 +151,9 @@ class ContentSearch:
                 else "Content Type Filter: none"
             )
 
-            # Use centralized prompt - single source of truth
-            prompt = self.service._resolve_prompt(
+            # Get system instruction and user content for semantic search
+            search_system_instruction = self.service._resolve_system_instruction("semantic_search")
+            search_user_content = self.service._resolve_prompt(
                 "semantic_search",
                 query=query,
                 content_type_filter_line=content_type_filter_line,
@@ -152,18 +162,26 @@ class ContentSearch:
 
             estimated_tokens = (
                 APIRateLimiter.estimate_tokens(
-                    text=prompt, image_count=0, expected_output=500
+                    text=search_user_content, image_count=0, expected_output=500
                 )
                 if APIRateLimiter
                 else 1200
             )
 
             def run_search(active_model: str):
+                from google.genai import types
+
                 logger.info(f"[GEMINI] Semantic search using model '{active_model}'")
+                
+                config = types.GenerateContentConfig(
+                    system_instruction=search_system_instruction,
+                )
+                
                 return self.service._retry_with_backoff(
                     self.service.client.models.generate_content,
                     model=active_model,
-                    contents=prompt,
+                    contents=search_user_content,
+                    config=config,
                     estimated_tokens=estimated_tokens,
                     model_name=active_model,
                 )

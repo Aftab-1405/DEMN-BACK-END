@@ -20,28 +20,38 @@ class ImageTextExtractor:
             image_data, mime_type = self.service._optimize_image(image_path)
             image_base64 = base64.b64encode(image_data).decode("utf-8")
 
-            # Use centralized prompt - single source of truth
-            prompt = self.service._resolve_prompt("text_extraction")
+            # Get system instruction and user content separately
+            system_instruction = self.service._resolve_system_instruction("text_extraction")
+            user_content = self.service._resolve_prompt("text_extraction")
 
             estimated_tokens = (
                 APIRateLimiter.estimate_tokens(
-                    text=prompt, image_count=1, expected_output=500
+                    text=user_content, image_count=1, expected_output=500
                 )
                 if APIRateLimiter
                 else 1000
             )
 
             def run_with_model(active_model: str):
+                from google.genai import types
+
                 logger.info(
                     f"[GEMINI] Using model '{active_model}' for text extraction"
                 )
+                
+                # Build config with system instruction
+                config = types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.1,
+                )
+                
                 return self.service._retry_with_backoff(
                     self.service.client.models.generate_content,
                     model=active_model,
                     contents=[
                         {
                             "parts": [
-                                {"text": prompt},
+                                {"text": user_content},
                                 {
                                     "inline_data": {
                                         "mime_type": mime_type,
@@ -51,6 +61,7 @@ class ImageTextExtractor:
                             ]
                         }
                     ],
+                    config=config,
                     estimated_tokens=estimated_tokens,
                     model_name=active_model,
                 )

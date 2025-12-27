@@ -29,8 +29,9 @@ class ContentClassifier:
                     "[GEMINI V2] Classifying content nature: (contains non-ascii chars)"
                 )
 
-            # Use centralized prompt - single source of truth
-            prompt = self.service._resolve_prompt(
+            # Get system instruction and user content separately
+            system_instruction = self.service._resolve_system_instruction("content_classification")
+            user_content = self.service._resolve_prompt(
                 "content_classification",
                 extracted_text=extracted_str,
                 caption=caption_str,
@@ -38,19 +39,28 @@ class ContentClassifier:
 
             estimated_tokens = (
                 APIRateLimiter.estimate_tokens(
-                    text=prompt, image_count=0, expected_output=200
+                    text=user_content, image_count=0, expected_output=200
                 )
                 if APIRateLimiter
                 else 1000
             )
 
             def run_with_model(active_model: str):
+                from google.genai import types
+
                 logger.info(f"[GEMINI] Using model '{active_model}' for classification")
+                
+                # Build config with system instruction
+                config = types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.0,
+                )
+                
                 return self.service._retry_with_backoff(
                     self.service.client.models.generate_content,
                     model=active_model,
-                    contents=prompt,
-                    config={"temperature": 0.0},
+                    contents=user_content,
+                    config=config,
                     estimated_tokens=estimated_tokens,
                     model_name=active_model,
                 )

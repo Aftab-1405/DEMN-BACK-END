@@ -42,8 +42,9 @@ class CaptionRelevanceChecker:
             media_base64 = base64.b64encode(media_data).decode("utf-8")
             extracted_text_str = extracted_text or "NONE - No text/speech in media"
 
-            # Use centralized prompt - single source of truth
-            prompt = self.service._resolve_prompt(
+            # Get system instruction and user content separately
+            system_instruction = self.service._resolve_system_instruction("content_caption_relevance")
+            user_content = self.service._resolve_prompt(
                 "content_caption_relevance",
                 media_type=media_type,
                 extracted_text=extracted_text_str,
@@ -52,21 +53,30 @@ class CaptionRelevanceChecker:
 
             estimated_tokens = (
                 APIRateLimiter.estimate_tokens(
-                    text=prompt, image_count=1, expected_output=300
+                    text=user_content, image_count=1, expected_output=300
                 )
                 if APIRateLimiter
                 else 1200
             )
 
             def run_with_model(active_model: str):
+                from google.genai import types
+
                 logger.info(f"[RELEVANCE CHECK] Using model '{active_model}'")
+                
+                # Build config with system instruction
+                config = types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.1,
+                )
+                
                 return self.service._retry_with_backoff(
                     self.service.client.models.generate_content,
                     model=active_model,
                     contents=[
                         {
                             "parts": [
-                                {"text": prompt},
+                                {"text": user_content},
                                 {
                                     "inline_data": {
                                         "mime_type": mime_type,
@@ -76,7 +86,7 @@ class CaptionRelevanceChecker:
                             ]
                         }
                     ],
-                    config={"temperature": 0.1},
+                    config=config,
                     estimated_tokens=estimated_tokens,
                     model_name=active_model,
                 )

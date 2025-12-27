@@ -1291,12 +1291,21 @@ class AiSearchService:
 
             client = genai.Client(api_key=self.gemini_api_key)
 
-            # Use a lightweight model for query expansion
+            # Get system instruction if available
+            try:
+                from app.prompts import get_system_instruction
+                system_instruction = get_system_instruction("query_expansion")
+            except (ImportError, KeyError):
+                system_instruction = None
+
+            # Use a lightweight model for query expansion with system instruction
             response = client.models.generate_content(
-                model="gemini-2.0-flash-lite",
+                model="gemini-2.5-flash-lite",
                 contents=prompt,
                 config=genai.types.GenerateContentConfig(
-                    max_output_tokens=100, temperature=0.3
+                    system_instruction=system_instruction,
+                    max_output_tokens=100,
+                    temperature=0.3,
                 ),
             )
 

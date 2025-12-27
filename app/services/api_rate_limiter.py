@@ -23,7 +23,7 @@ import os
 import time
 from threading import Lock
 
-from app.ai_config.gemini_models import DEFAULT_MAX_OUTPUT_TOKENS
+from app.ai_config.gemini_models import GEMINI_MAX_OUTPUT_TOKENS
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,7 @@ class APIRateLimiter:
                     "rpm": int(os.getenv("GEMINI_RPM_LIMIT", "10")),
                     "rpd": int(os.getenv("GEMINI_RPD_LIMIT", "250")),
                     "tpm": int(os.getenv("GEMINI_TPM_LIMIT", "250000")),
-                    "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+                    "max_output_tokens": GEMINI_MAX_OUTPUT_TOKENS,
                 }
             }
             self.multi_model_mode = False

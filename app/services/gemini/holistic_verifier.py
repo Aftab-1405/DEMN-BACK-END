@@ -356,20 +356,23 @@ class HolisticVerifier:
 
             logger.info("\n[SMART WEB SEARCH] AI-Controlled Web Search ENABLED.")
 
-            # Use centralized prompt - single source of truth
-            prompt = self.service._resolve_prompt(
+            # Get system instruction and user content separately
+            system_instruction = self.service._resolve_system_instruction("holistic_verification")
+            user_content = self.service._resolve_prompt(
                 "holistic_verification",
                 text=text,
             )
 
             grounding_tool = types.Tool(google_search=types.GoogleSearch())
             config = types.GenerateContentConfig(
-                tools=[grounding_tool], temperature=0.1
+                system_instruction=system_instruction,
+                tools=[grounding_tool],
+                temperature=0.1,
             )
 
             estimated_tokens = (
                 APIRateLimiter.estimate_tokens(
-                    text=prompt, image_count=0, expected_output=2000
+                    text=user_content, image_count=0, expected_output=2000
                 )
                 if APIRateLimiter
                 else 2500
@@ -386,7 +389,7 @@ class HolisticVerifier:
                 return self.service._retry_with_backoff(
                     self.service.client.models.generate_content,
                     model=active_model,
-                    contents=prompt,
+                    contents=user_content,
                     config=config,
                     estimated_tokens=estimated_tokens,
                     model_name=active_model,

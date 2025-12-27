@@ -21,6 +21,7 @@ from .dependencies import (
     get_model_for_task,
     get_prompt,
     get_rate_limiter,
+    get_system_instruction,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ class GeminiBaseService:
             )
         else:
             self.default_model_id = os.getenv(
-                "GEMINI_MODEL_ID", "gemini-2.0-flash-lite"
+                "GEMINI_MODEL_ID", "gemini-2.5-flash-lite"
             )
             logger.info(f"[GEMINI V3] Using single model: {self.default_model_id}")
 
@@ -129,6 +130,39 @@ class GeminiBaseService:
                 if fallback_builder is None:
                     raise RuntimeError(
                         f"{prompt_name} prompt not found in prompts package"
+                    ) from exc
+        elif fallback_builder is None:
+            raise RuntimeError(
+                f"Prompts package not available and no fallback for {prompt_name}"
+            )
+        return fallback_builder()
+
+    def _resolve_system_instruction(
+        self,
+        prompt_name: str,
+        fallback_builder: Callable[[], str] | None = None,
+    ) -> str:
+        """Fetch system instruction for a prompt.
+
+        Args:
+            prompt_name: Key to look up in centralized prompts package
+            fallback_builder: Optional fallback callable. If None, raises RuntimeError
+                              if prompt is not found.
+
+        Returns:
+            System instruction string for GenerateContentConfig
+
+        Raises:
+            RuntimeError: If prompt not found and no fallback provided
+        """
+        if get_system_instruction:
+            try:
+                return get_system_instruction(prompt_name)
+            except (KeyError, ValueError) as exc:  # pragma: no cover - defensive log
+                logger.error(f"[GEMINI] Failed to load {prompt_name} system instruction: {exc}")
+                if fallback_builder is None:
+                    raise RuntimeError(
+                        f"{prompt_name} system instruction not found in prompts package"
                     ) from exc
         elif fallback_builder is None:
             raise RuntimeError(
@@ -368,6 +402,27 @@ class GeminiBaseService:
 
         if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
             json_str = text[start_idx : end_idx + 1]
+            
+            # Fix common Gemini quirk: double curly braces {{ and }}
+            # This happens when the model outputs template-style braces
+            if json_str.startswith("{{") and json_str.endswith("}}"):
+                json_str = json_str[1:-1]  # Remove outer braces
+                logger.debug("[GEMINI] Fixed double curly braces in JSON response")
+            
+            # Also handle cases where {{ appears at the start only
+            elif json_str.startswith("{{"):
+                json_str = json_str[1:]
+                logger.debug("[GEMINI] Fixed leading double curly brace in JSON response")
+            
+            # Or }} at the end only
+            elif json_str.endswith("}}") and not json_str.endswith("}}}"):
+                # Count braces to ensure we're not breaking valid nested JSON
+                open_count = json_str.count("{")
+                close_count = json_str.count("}")
+                if close_count > open_count:
+                    json_str = json_str[:-1]
+                    logger.debug("[GEMINI] Fixed trailing double curly brace in JSON response")
+            
             try:
                 return json.loads(json_str)
             except json.JSONDecodeError as exc:

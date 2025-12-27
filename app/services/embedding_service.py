@@ -453,7 +453,7 @@ Focus on what would help someone find this image through text search."""
             )
 
             response = self.client.models.generate_content(
-                model="gemini-2.0-flash-lite",  # Fast, cheap vision model
+                model="gemini-2.5-flash-lite",  # Fast, cheap vision model
                 contents=[prompt, image_part],
                 config=types.GenerateContentConfig(
                     max_output_tokens=150, temperature=0.2

@@ -3,10 +3,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 try:
-    from app.prompts import get_prompt  # type: ignore
+    from app.prompts import get_prompt, get_system_instruction  # type: ignore
 except ImportError:  # pragma: no cover - optional dependency
     logger.error("[GEMINI] Failed to import prompt management - prompts will not work")
     get_prompt = None  # type: ignore
+    get_system_instruction = None  # type: ignore
 
 try:
     from app.services.api_rate_limiter import (  # type: ignore
@@ -46,4 +47,5 @@ __all__ = [
     "get_model_for_task",
     "get_prompt",
     "get_rate_limiter",
+    "get_system_instruction",
 ]

@@ -131,8 +131,9 @@ class ReelChatService(GeminiBaseService):
                     history_parts.append(f"{role.upper()}: {content}")
                 history_str = "\n".join(history_parts)
 
-            # Get the prompt
+            # Get system instruction
             try:
+                system_instruction = self._resolve_system_instruction("reel_chat")
                 prompt = self._resolve_prompt(
                     "reel_chat",
                     reel_context=reel_context,
@@ -140,14 +141,16 @@ class ReelChatService(GeminiBaseService):
                     user_message=user_message,
                 )
             except RuntimeError:
-                # Fallback prompt if not in prompts package
+                # Fallback if not in prompts package
+                system_instruction = None
                 prompt = self._build_fallback_prompt(
                     reel_context, history_str, user_message
                 )
 
-            # Configure Google Search grounding tool
+            # Configure Google Search grounding tool with system instruction
             grounding_tool = types.Tool(google_search=types.GoogleSearch())
             config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
                 tools=[grounding_tool],
                 temperature=0.7,  # Slightly higher for conversational responses
             )
@@ -160,7 +163,7 @@ class ReelChatService(GeminiBaseService):
                     self.client.models.generate_content,
                     model=model_name,
                     contents=prompt,
-                    config=config,  # Include grounding config
+                    config=config,
                     estimated_tokens=2000,
                     model_name=model_name,
                 )
@@ -266,14 +269,16 @@ Instructions:
             # Build context
             reel_context = self.build_reel_context(reel_data)
 
-            # Try to get prompt from centralized prompts
+            # Try to get system instruction and prompt from centralized prompts
             try:
+                system_instruction = self._resolve_system_instruction("reel_chat_insights")
                 prompt = self._resolve_prompt(
                     "reel_chat_insights",
                     reel_context=reel_context,
                 )
             except RuntimeError:
                 # Fallback prompt
+                system_instruction = None
                 prompt = f"""Generate a brief summary and 3-4 suggested questions for a social media reel.
 
 REEL CONTEXT:
@@ -292,16 +297,27 @@ Provide output as JSON:
 Make questions specific to this reel's content, claims, and verification status.
 Output ONLY valid JSON, no other text."""
 
+            # Build config with system instruction
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+            ) if system_instruction else None
+
             # Execute with model failover
             def execute(model_name: str) -> dict[str, Any]:
                 self._apply_rate_limit(estimated_tokens=1000, model_name=model_name)
 
+                kwargs = {
+                    "model": model_name,
+                    "contents": prompt,
+                    "estimated_tokens": 1000,
+                    "model_name": model_name,
+                }
+                if config:
+                    kwargs["config"] = config
+
                 response = self._retry_with_backoff(
                     self.client.models.generate_content,
-                    model=model_name,
-                    contents=prompt,
-                    estimated_tokens=1000,
-                    model_name=model_name,
+                    **kwargs,
                 )
 
                 response_text = response.text.strip() if response.text else ""

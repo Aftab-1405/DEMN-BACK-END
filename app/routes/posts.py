@@ -653,6 +653,11 @@ def delete_post(post_id):
         return jsonify({"error": "Unauthorized"}), 403
 
     try:
+        # IMPORTANT: Capture username BEFORE deletion for cache invalidation
+        # After db.session.delete() and commit(), post.author relationship becomes inaccessible
+        # which causes cache invalidation to fail silently (returns empty patterns)
+        author_username = post.author.username if post.author else None
+
         if post.image_url:
             filepath = os.path.join(current_app.root_path, post.image_url.lstrip("/"))
             if os.path.exists(filepath):
@@ -670,8 +675,21 @@ def delete_post(post_id):
         db.session.delete(post)
         db.session.commit()
 
+        # Build additional patterns to ensure user posts cache is invalidated
+        # This is necessary because post.author is inaccessible after deletion
+        additional_patterns = []
+        if author_username:
+            additional_patterns.append(f"user_posts:{author_username}:*")
+            additional_patterns.append(f"user_profile:{author_username}:*")
+            additional_patterns.append(f"ai_search:{author_username}:*")
+
         # Centralized cache invalidation - automatically handles analytics and user profile
-        invalidate_cache(model="Post", operation="delete", instance=post)
+        invalidate_cache(
+            model="Post",
+            operation="delete",
+            instance=post,
+            additional_patterns=additional_patterns,
+        )
 
         return jsonify({"message": "Post deleted successfully"}), 200
 

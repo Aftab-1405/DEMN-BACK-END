@@ -308,12 +308,15 @@ class ContentModerationService:
 
     def _build_generation_config(self) -> GenerateContentConfig:
         # Use centralized prompt - single source of truth
-        if not get_prompt:
-            raise RuntimeError(
-                "Prompts package not available - cannot build moderation config"
-            )
-
-        system_instruction_text = get_prompt("moderation_system_instruction")
+        try:
+            from app.prompts import get_system_instruction
+            system_instruction_text = get_system_instruction("moderation_system_instruction")
+        except ImportError:
+            if not get_prompt:
+                raise RuntimeError(
+                    "Prompts package not available - cannot build moderation config"
+                )
+            system_instruction_text = get_prompt("moderation_system_instruction")
 
         system_instruction = {
             "role": "system",
