@@ -23,8 +23,8 @@ from flask import current_app
 
 from app.models import FactCheck, Post, db
 from app.services.cache_invalidation_service import invalidate_cache
-from app.services.fact_check_service import FactCheckService
-from app.services.processing_status_service import publish_processing_status
+from app.modules.verification.service import FactCheckService
+from app.modules.media.progress import publish_processing_status
 
 from .base import (
     DatabaseTask,

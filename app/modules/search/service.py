@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app.models import FactCheck, Post, Reel
-from app.services.embedding_service import EmbeddingService
+from app.modules.search.embeddings import EmbeddingService
 from flask import current_app
 
 logger = logging.getLogger(__name__)

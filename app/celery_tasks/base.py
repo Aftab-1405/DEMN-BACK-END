@@ -11,7 +11,7 @@ from celery import Task
 from celery.utils.log import get_task_logger
 from sqlalchemy import func, update
 
-from app import get_redis_client
+from app.extensions import get_redis_client
 from app.models import User, db
 from app.services.cache_invalidation_service import invalidate_cache
 

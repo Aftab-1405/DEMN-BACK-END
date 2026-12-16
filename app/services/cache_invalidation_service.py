@@ -22,7 +22,7 @@ Usage:
 import logging
 from typing import Any
 
-from app import cache
+from app.extensions import cache
 from flask import current_app
 
 logger = logging.getLogger(__name__)
@@ -652,17 +652,13 @@ def _fallback_invalidation(patterns: set[str]):
     This is less reliable but better than nothing.
     """
     try:
-        # Try to import and clear known functions
-        from app.routes.analytics import (
-            get_fact_check_stats,
-            get_platform_analytics,
-            get_trending_content,
-        )
+        from flask import current_app
 
+        # Resolve registered endpoints without importing HTTP handlers into infrastructure.
         analytics_functions = {
-            "analytics:platform*": get_platform_analytics,
-            "analytics:trending*": get_trending_content,
-            "analytics:fact_check*": get_fact_check_stats,
+            "analytics:platform*": current_app.view_functions["analytics.get_platform_analytics"],
+            "analytics:trending*": current_app.view_functions["analytics.get_trending_content"],
+            "analytics:fact_check*": current_app.view_functions["analytics.get_fact_check_stats"],
         }
 
         for pattern in patterns:

@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 from celery_app import celery_app
 from flask import current_app
 
-from app import get_redis_client
-from app.services.content_moderation_service import ContentModerationService
+from app.extensions import get_redis_client
+from app.modules.content.moderation import ContentModerationService
 from app.services.gemini_service import GeminiService
 from app.utils.cache_keys import processing_token_cache_key
 from app.utils.file_validation import compute_file_sha256
@@ -162,7 +162,7 @@ def pre_extract_content_task(self, processing_token, file_path, content_type):
         )
 
         if not moderation_result or not moderation_result.get("is_safe", False):
-            from app.services.content_moderation_service import normalize_violations
+            from app.modules.content.moderation import normalize_violations
 
             raw_violations = (
                 moderation_result.get("violations", []) if moderation_result else []

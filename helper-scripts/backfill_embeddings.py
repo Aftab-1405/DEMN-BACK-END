@@ -21,7 +21,7 @@ def backfill_embeddings():
     """Generate embeddings for all existing posts and reels that don't have them"""
     from app import create_app, db
     from app.models import FactCheck, Post, Reel
-    from app.services.embedding_service import EmbeddingService
+    from app.modules.search.embeddings import EmbeddingService
 
     print("\n" + "=" * 80)
     print("BACKFILL EMBEDDINGS FOR EXISTING CONTENT")

@@ -17,83 +17,23 @@ import sys
 
 from config import config
 from flask import Flask, jsonify, send_from_directory
-from flask_caching import Cache
-from flask_compress import Compress
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
 
+from app.extensions import cache, compress, get_rate_limit, get_redis_client, limiter, redis_client
 from app.models import db
+from app.modules import register_modules
+
+__all__ = ["create_app", "db", "cache", "compress", "limiter", "get_rate_limit", "get_redis_client", "redis_client"]
 
 # Path to frontend build (used in SERVE_FRONTEND mode)
 FRONTEND_DIST = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend", "dist"
 )
 
-# Initialize extensions (but don't bind to app yet)
-cache = Cache()
-compress = Compress()
-limiter = Limiter(
-    key_func=get_remote_address,
-    default_limits=[],  # Will be set in create_app based on config
-    storage_uri=None,  # Will be set in create_app
-)
-
-
-# Redis client accessor (uses centralized connection pool)
-def get_redis_client():
-    """
-    Get Redis client from centralized connection pool.
-
-    This function provides backward compatibility while using the new
-    centralized Redis manager with connection pooling.
-    """
-    from app.utils.redis_manager import get_redis_client_for_celery
-
-    return get_redis_client_for_celery("app")
-
-
-class _LazyRedisClient:
-    """
-    Lazy proxy for Redis client that defers initialization until first use.
-    This allows module-level imports like `from app import redis_client` to work
-    while still using the centralized connection pool.
-    """
-
-    _client = None
-
-    def __getattr__(self, name):
-        if _LazyRedisClient._client is None:
-            _LazyRedisClient._client = get_redis_client()
-        return getattr(_LazyRedisClient._client, name)
-
-    def __bool__(self):
-        """Allow `if redis_client:` checks to work."""
-        try:
-            if _LazyRedisClient._client is None:
-                _LazyRedisClient._client = get_redis_client()
-            return True
-        except Exception:
-            return False
-
-
-# Module-level redis_client for backward compatibility with existing imports
-# Usage: `from app import redis_client` then `redis_client.get(key)`
-redis_client = _LazyRedisClient()
-
 
 # Maximum JSON request size (10MB)
 MAX_JSON_REQUEST_SIZE = 10 * 1024 * 1024
-
-
-# Helper function to get rate limit from config
-def get_rate_limit(limit_key):
-    """Get rate limit from current app config"""
-    from flask import current_app
-
-    return lambda: current_app.config.get(limit_key, "100 per hour")
-
 
 def create_app(config_name="default"):
     # ─── APP INITIALIZATION FLOW: Step 1/8 ─── Create Flask app instance, load environment config
@@ -185,15 +125,15 @@ def create_app(config_name="default"):
         app.logger.warning(f"[RATE LIMITER] Failed to initialize rate limiter: {e}")
 
     # ─── SSE FLOW: Service Init ─── Initialize notification service (Redis pub/sub for real-time delivery)
-    from app.services.notification_service import notification_service
+    from app.modules.notifications.stream import notification_service
 
     notification_service.init_app(app)
 
-    from app.services.processing_status_service import processing_status_service
+    from app.modules.media.progress import processing_status_service
 
     processing_status_service.init_app(app)
 
-    from app.services.content_update_service import content_update_service
+    from app.modules.content.updates import content_update_service
 
     content_update_service.init_app(app)
     app.logger.info(
@@ -401,25 +341,7 @@ def create_app(config_name="default"):
         return response
 
     # ─── APP INITIALIZATION FLOW: Blueprint Registration ─── Register all route blueprints with /api prefix
-    from app.routes.analytics import analytics_bp
-    from app.routes.auth import auth_bp
-    from app.routes.fact_check import fact_check_bp
-    from app.routes.notifications import notifications_bp
-    from app.routes.posts import posts_bp
-    from app.routes.reels import reels_bp
-    from app.routes.social import social_bp
-    from app.routes.uploads import uploads_bp
-    from app.routes.users import users_bp
-
-    app.register_blueprint(auth_bp, url_prefix="/api/auth")
-    app.register_blueprint(users_bp, url_prefix="/api/users")
-    app.register_blueprint(posts_bp, url_prefix="/api/posts")
-    app.register_blueprint(reels_bp, url_prefix="/api/reels")
-    app.register_blueprint(social_bp, url_prefix="/api/social")
-    app.register_blueprint(fact_check_bp, url_prefix="/api/fact-check")
-    app.register_blueprint(analytics_bp, url_prefix="/api/analytics")
-    app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
-    app.register_blueprint(notifications_bp, url_prefix="/api/notifications")
+    register_modules(app)
 
     # ─── DATABASE FLOW: Table Creation ─── Create all database tables (SQLAlchemy create_all)
     with app.app_context():
@@ -457,140 +379,8 @@ def create_app(config_name="default"):
             # Don't crash the app - allow it to start and handle DB errors gracefully
             # The app can still serve static content and show helpful error messages
 
-    @app.route("/api/health")
-    def health_check():
-        """Overall health check"""
-        db_status = "unknown"
-        try:
-            # Try a simple query to check database connection
-            db.session.execute(db.text("SELECT 1"))
-            db_status = "connected"
-        except Exception as e:
-            db_status = f"disconnected: {str(e)[:100]}"
-
-        return {
-            "status": "ok" if db_status == "connected" else "degraded",
-            "message": "India API is running",
-            "database": db_status,
-        }
-
-    @app.route("/api/health/database")
-    def database_health_check():
-        """Check if database is available"""
-        try:
-            db.session.execute(db.text("SELECT 1"))
-            return {
-                "status": "ok",
-                "message": "Database connection successful",
-                "database_url": app.config.get("SQLALCHEMY_DATABASE_URI", "").split(
-                    "@"
-                )[1]
-                if "@" in app.config.get("SQLALCHEMY_DATABASE_URI", "")
-                else "hidden",
-            }
-        except Exception as e:
-            error_msg = str(e)
-            return {
-                "status": "error",
-                "message": "Database connection failed",
-                "error": error_msg,
-                "suggestions": [
-                    "Check if database server is running",
-                    "Verify DATABASE_URL environment variable",
-                    "Check network connectivity",
-                    "Verify database credentials",
-                ],
-            }, 503
-
-    @app.route("/api/health/redis")
-    def redis_health_check():
-        """Check if Redis is available (uses connection pool)"""
-        try:
-            # Use centralized Redis manager for health check
-            health = redis_manager.health_check()
-            all_ok = all(pool["status"] == "ok" for pool in health.values())
-            return {
-                "status": "ok" if all_ok else "degraded",
-                "message": "Redis is running"
-                if all_ok
-                else "Some Redis pools have issues",
-                "pools": health,
-            }
-        except Exception as e:
-            return {"status": "error", "message": str(e)}, 503
-
-    @app.route("/api/health/celery")
-    def celery_health_check():
-        """Check if Celery workers are running"""
-        try:
-            from celery_app import celery_app
-
-            inspect = celery_app.control.inspect()
-            stats = inspect.stats()
-            if stats:
-                return {
-                    "status": "ok",
-                    "message": f"{len(stats)} Celery workers running",
-                    "workers": list(stats.keys()),
-                }
-            else:
-                return {"status": "warning", "message": "No Celery workers found"}, 503
-        except Exception as e:
-            return {"status": "error", "message": str(e)}, 503
-
-    @app.route("/api/health/logging")
-    def logging_health_check():
-        """Check async logging system health and queue status"""
-        try:
-            from app.middleware.logging_config import (
-                get_logging_stats,
-                get_queue_health,
-            )
-
-            # Get logging stats
-            stats = get_logging_stats()
-
-            # Get queue health
-            is_healthy, queue_size, warning = get_queue_health()
-
-            response = {**stats, "queue_healthy": is_healthy, "warning": warning}
-
-            # Return 503 if queue is backing up critically
-            if not is_healthy and queue_size > 10000:
-                return response, 503
-            elif warning:
-                return response, 200  # Still return 200 but with warning
-            else:
-                response["status"] = "ok"
-                response["message"] = (
-                    f"Async logging healthy (queue: {queue_size} items)"
-                )
-                return response
-
-        except Exception as e:
-            return {"status": "error", "message": str(e)}, 503
-
-    @app.route("/api/health/cors")
-    def cors_health_check():
-        """Check CORS configuration"""
-        try:
-            cors_config = {
-                "status": "ok",
-                "debug_mode": app.config.get("DEBUG", False),
-                "cors_origins": cors_origins,
-                "effective_origins_count": len(effective_origins),
-                "supports_credentials": supports_credentials,
-                "note": "This endpoint shows CORS configuration for debugging",
-            }
-            # Don't expose regex patterns in production for security
-            if app.config.get("DEBUG"):
-                cors_config["effective_origins"] = [
-                    str(origin) if not isinstance(origin, re.Pattern) else f"<regex: {origin.pattern}>"
-                    for origin in effective_origins
-                ]
-            return cors_config
-        except Exception as e:
-            return {"status": "error", "message": str(e)}, 503
+    from app.health import register_health_routes
+    register_health_routes(app, cors_origins, effective_origins, supports_credentials)
 
     # Serve frontend static files (only when SERVE_FRONTEND=true)
     # Used for: ngrok sharing, production without separate frontend host

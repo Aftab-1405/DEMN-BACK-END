@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from app import cache, get_rate_limit, limiter
+from app.extensions import cache, get_rate_limit, limiter
 from app.models import FactCheck, Post, Reel, User, db
 from app.services.cache_invalidation_service import invalidate_cache
 from flask import Blueprint, current_app, jsonify, request

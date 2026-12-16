@@ -15,7 +15,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
-from app import get_redis_client
+from app.extensions import get_redis_client
 from app.models import FactCheck, Post, Reel, db
 from app.services.gemini_service import GeminiService
 from app.utils.cache_keys import processing_token_cache_key

@@ -9,7 +9,7 @@ import os
 import time
 import uuid
 
-from app import get_rate_limit, limiter
+from app.extensions import get_rate_limit, limiter
 from app.utils.file_validation import (
     is_valid_image_file,
     is_valid_video_file,

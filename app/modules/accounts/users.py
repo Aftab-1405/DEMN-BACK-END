@@ -3,10 +3,10 @@ import logging
 import os
 import uuid
 
-from app import cache, get_rate_limit, limiter
+from app.extensions import cache, get_rate_limit, limiter
 from app.middleware.security import sanitize_request_data
 from app.models import FactCheck, Like, Post, Reel, User, db
-from app.services.ai_search_service import AiSearchService
+from app.modules.search.service import AiSearchService
 from app.utils.file_validation import (
     is_valid_image_file,
     validate_file_size,

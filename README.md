@@ -102,101 +102,29 @@ DEMN is a social media backend designed to combat misinformation by automaticall
 
 ## Project Structure
 
-```
-backend/
-├── app/
-│   ├── __init__.py              # Application factory, extensions initialization
-│   ├── models.py                # SQLAlchemy database models
-│   ├── tasks.py                 # Legacy Celery task imports
-│   │
-│   ├── ai_config/               # AI model configurations
-│   │   └── gemini_models.py     # Hybrid model strategy with 7 model definitions
-│   │
-│   ├── celery_tasks/            # Modular Celery task definitions
-│   │   ├── __init__.py          # Task exports
-│   │   ├── base.py              # Shared task configuration
-│   │   ├── cleanup_processing.py    # Clean stuck processing tasks
-│   │   ├── cleanup_redis.py         # Clean stale Redis keys
-│   │   ├── cleanup_temp_files.py    # Delete old temp files
-│   │   ├── comment_suggestions.py   # Generate AI comment suggestions
-│   │   ├── fact_check_post.py       # Fact-check posts
-│   │   ├── fact_check_reel.py       # Fact-check reels
-│   │   ├── generate_embedding.py    # Generate search embeddings
-│   │   └── pre_extract.py           # Pre-extract text/speech
-│   │
-│   ├── middleware/              # Request/response middleware
-│   │   ├── logging_config.py    # Async logging with workflow tracking
-│   │   └── security.py          # Security headers, input sanitization
-│   │
-│   ├── prompts/                 # Centralized AI prompt management
-│   │   ├── __init__.py          # Prompt exports
-│   │   └── gemini_prompts.py    # All Gemini prompts (single source of truth)
-│   │
-│   ├── routes/                  # API blueprints
-│   │   ├── analytics.py         # Analytics endpoints
-│   │   ├── auth.py              # Authentication endpoints
-│   │   ├── fact_check.py        # Fact-checking endpoints
-│   │   ├── notifications.py     # Notification endpoints
-│   │   ├── posts.py             # Post CRUD and interactions
-│   │   ├── reels.py             # Reel CRUD and interactions
-│   │   ├── social.py            # Social features (follow, feed)
-│   │   ├── uploads.py           # File upload endpoints
-│   │   └── users.py             # User profile endpoints
-│   │
-│   ├── services/                # Business logic services
-│   │   ├── ai_search_service.py           # Hybrid AI-powered search
-│   │   ├── api_rate_limiter.py            # Per-model API rate limiting
-│   │   ├── cache_invalidation_service.py  # Smart cache invalidation
-│   │   ├── comment_suggestion_service.py  # AI comment suggestions
-│   │   ├── content_moderation_service.py  # Content safety checking
-│   │   ├── embedding_service.py           # Vector embeddings for search
-│   │   ├── fact_check_service.py          # Core fact-checking workflow
-│   │   ├── gemini_service.py              # Legacy Gemini wrapper (deprecated)
-│   │   ├── notification_service.py        # Redis pub/sub notifications
-│   │   ├── processing_status_service.py   # SSE status updates
-│   │   │
-│   │   └── gemini/                        # Modular Gemini service package
-│   │       ├── __init__.py                # Package exports
-│   │       ├── base.py                    # Base service (rate limits, retries, failover)
-│   │       ├── service.py                 # Facade pattern - main entry point
-│   │       ├── dependencies.py            # Shared dependencies
-│   │       ├── content_classifier.py      # Personal/factual classification
-│   │       ├── content_search.py          # Semantic search
-│   │       ├── holistic_verifier.py       # Fact verification + URL validation
-│   │       ├── image_text_extractor.py    # OCR text extraction
-│   │       ├── relevance_checker.py       # Content-caption relevance
-│   │       └── speech_extractor.py        # Audio transcription
-│   │
-│   ├── static/uploads/          # Uploaded media files
-│   │   ├── images/
-│   │   ├── videos/
-│   │   ├── profiles/
-│   │   └── temp/
-│   │
-│   └── utils/                   # Utility functions
-│       ├── cache_keys.py        # Centralized cache key generation
-│       ├── file_validation.py   # File type and size validation
-│       ├── jwt_helper.py        # JWT utility functions
-│       └── processing_token.py  # Pre-processing token management
-│
-├── docs/                        # Documentation
-│   ├── AI_SEARCH_IMPLEMENTATION.md
-│   ├── CONTENT_MODERATION_FLOW.md
-│   ├── ENDPOINT_AUDIT.md
-│   ├── FILE_VALIDATION_FLOW.md
-│   └── GEMINI_HYBRID_MODELS.md
-│
-├── migrations/                  # Database migrations
-│   └── add_embedding_columns.sql
-│
-├── backfill_embeddings.py      # Script to generate embeddings for existing content
-├── celery_app.py               # Celery application configuration
-├── check_redis_celery_keys.py  # Debug script for Redis inspection
-├── cleanup_stale_celery_keys.py # Script to clean orphaned Celery keys
-├── config.py                   # Environment-specific configurations
-├── requirements.txt            # Python dependencies
-└── run.py                      # Application entry point
-```
+D.E.M.N is a modular monolith. The Flask API and Celery workers run the same
+application code and use one database. Start them with the existing commands.
+The module split requires no schema or configuration migration.
+
+| Feature under `app/modules/` | Responsibilities |
+| --- | --- |
+| `accounts` | Authentication, tokens, users, profiles and follow relationships |
+| `content` | Posts, reels, comments, likes, chat, moderation and public feeds |
+| `social` | Follow actions, personalized feeds and explore |
+| `verification` | Fact checks, approvals and reports |
+| `media` | Uploads, preprocessing and progress streams |
+| `notifications` | Notification creation, inbox and live delivery |
+| `search` | Structured and semantic search, embedding generation |
+| `analytics` | User, growth, platform, trending and fact-check reports |
+
+### Making a change
+
+- Register blueprints in `app/modules/__init__.py`. The application factory binds shared extensions from `app/extensions.py` before loading handlers. Operational endpoints live in `app/health.py`.
+- Keep HTTP arguments, decorators and response codes in handlers. Call another feature through its service, for example `app.modules.notifications.service.create_notification`. Avoid imports between route handlers.
+- Define each model in its owning module. Export new mappings from `app/models.py` so startup and workers see the full SQLAlchemy registry. Existing cross-feature reads use this shared model surface.
+- For a public feed change, start in `content/posts/read.py` or `content/reels/read.py`. Both use `content/feeds.py` for response assembly and `content/repository.py` for queries. Mixed feeds follow the same split under `social/`. Some other handlers still perform direct ORM operations.
+- Keep shared Gemini and cache adapters in `app/services/`. Worker entry points stay in `app/celery_tasks/` with stable exports in `app/tasks.py`. Deploy workers and API from the same revision.
+- Run `python -m pytest -q` from the backend root. The contract suite uses SQLite and in-process caching without an external broker, database or AI API.
 
 ---
 
@@ -669,7 +597,7 @@ gunicorn -w 4 -b 0.0.0.0:5000 "run:app"
 
 2. **Service Layer Pattern**
    - Business logic encapsulated in service classes
-   - Routes remain thin, delegating to services
+   - Feed and analytics routes delegate to feature services
    - Easier unit testing and code reuse
 
 3. **Facade Pattern (Gemini Service)**

@@ -44,7 +44,7 @@ def generate_content_embedding_task(self, content_id, content_type):
 
         logger_print("🔧 Step 2: Importing EmbeddingService...")
         try:
-            from app.services.embedding_service import EmbeddingService
+            from app.modules.search.embeddings import EmbeddingService
 
             logger_print("✅ Import successful")
         except Exception as import_err:

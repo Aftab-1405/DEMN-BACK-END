@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from celery_app import celery_app
 
-from app import cache, get_redis_client
+from app.extensions import cache, get_redis_client
 from app.models import Post, Reel
-from app.services.comment_suggestion_service import (
+from app.modules.content.suggestions import (
     get_default_comment_suggestions,
     get_suggestion_service,
 )

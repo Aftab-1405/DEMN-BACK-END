@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from celery_app import celery_app
 from flask import current_app
 
-from app import get_redis_client
+from app.extensions import get_redis_client
 from app.utils.cache_keys import processing_token_scan_pattern
 from app.utils.redis_manager import get_redis_client_for_celery
 
