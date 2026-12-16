@@ -4,6 +4,16 @@ from app.extensions import db
 from app.modules.verification.models import FactCheck
 
 
+# An explicit None means the caller already checked and found no row.
+_NOT_LOADED = object()
+
+
+def _serialize_fact_check(item, fact_check):
+    if fact_check is _NOT_LOADED:
+        fact_check = item.fact_checks.order_by(FactCheck.created_at.desc()).first()
+    return fact_check.to_dict() if fact_check is not None else None
+
+
 class Post(db.Model):
     __tablename__ = "posts"
 
@@ -67,16 +77,8 @@ class Post(db.Model):
     def is_liked_by(self, user_id):
         return self.likes.filter_by(user_id=user_id).count() > 0
 
-    def to_dict(self, current_user_id=None, is_liked=None, fact_check=None):
-        fact_check_data = None
-        if fact_check:
-            fact_check_data = fact_check.to_dict()
-        else:
-            latest_fact_check = self.fact_checks.order_by(
-                FactCheck.created_at.desc()
-            ).first()
-            if latest_fact_check:
-                fact_check_data = latest_fact_check.to_dict()
+    def to_dict(self, current_user_id=None, is_liked=None, fact_check=_NOT_LOADED):
+        fact_check_data = _serialize_fact_check(self, fact_check)
 
         liked_status = False
         if is_liked is not None:
@@ -166,16 +168,8 @@ class Reel(db.Model):
     def is_liked_by(self, user_id):
         return self.likes.filter_by(user_id=user_id).count() > 0
 
-    def to_dict(self, current_user_id=None, is_liked=None, fact_check=None):
-        fact_check_data = None
-        if fact_check:
-            fact_check_data = fact_check.to_dict()
-        else:
-            latest_fact_check = self.fact_checks.order_by(
-                FactCheck.created_at.desc()
-            ).first()
-            if latest_fact_check:
-                fact_check_data = latest_fact_check.to_dict()
+    def to_dict(self, current_user_id=None, is_liked=None, fact_check=_NOT_LOADED):
+        fact_check_data = _serialize_fact_check(self, fact_check)
 
         liked_status = False
         if is_liked is not None:

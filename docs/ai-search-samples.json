@@ -1,0 +1,320 @@
+{
+  "before": {
+    "database": "sqlite",
+    "version": "3.55.0",
+    "rows": [
+      {
+        "size": 10,
+        "query": "mountains",
+        "results": 10,
+        "sql": 19,
+        "median_ms": 8.13,
+        "samples_ms": [
+          9.2,
+          8.13,
+          8.01,
+          9.19,
+          7.86,
+          8.16,
+          7.77
+        ],
+        "sha256": "4cf9974364fcaa36e066ba1c02f2737745cbdfd139a4db0bd489da2537fc7f9a"
+      },
+      {
+        "size": 10,
+        "query": "latest",
+        "results": 10,
+        "sql": 15,
+        "median_ms": 5.14,
+        "samples_ms": [
+          7.44,
+          5.31,
+          5.04,
+          5.56,
+          5.14,
+          4.83,
+          4.88
+        ],
+        "sha256": "e49fe376194155d9a0b30d1594ff0f98e466cd8f5eabae1b1874bc9808682a09"
+      },
+      {
+        "size": 10,
+        "query": "mountains disputed",
+        "results": 5,
+        "sql": 17,
+        "median_ms": 7.64,
+        "samples_ms": [
+          6.42,
+          6.5,
+          7.31,
+          8.74,
+          7.64,
+          9.5,
+          8.9
+        ],
+        "sha256": "4c3098f115265e13dadd5fbe765a9e7da3f206710a0d9ef945bf35017e8b8d16"
+      },
+      {
+        "size": 100,
+        "query": "mountains",
+        "results": 20,
+        "sql": 112,
+        "median_ms": 49.72,
+        "samples_ms": [
+          49.9,
+          46.02,
+          48.29,
+          58.22,
+          47.45,
+          49.72,
+          62.17
+        ],
+        "sha256": "f69fbe0ee030e8e10716e8eab19da086015a6f58b3422d90da16a024e96c12cf"
+      },
+      {
+        "size": 100,
+        "query": "latest",
+        "results": 20,
+        "sql": 51,
+        "median_ms": 20.81,
+        "samples_ms": [
+          31.09,
+          30.0,
+          22.18,
+          19.85,
+          16.18,
+          18.91,
+          20.81
+        ],
+        "sha256": "e179ba08006cd96e65bd5806bf377b2815691d89f7f0ada41fe6766351a19d84"
+      },
+      {
+        "size": 100,
+        "query": "mountains disputed",
+        "results": 20,
+        "sql": 107,
+        "median_ms": 45.18,
+        "samples_ms": [
+          35.88,
+          43.65,
+          45.18,
+          51.51,
+          50.19,
+          47.34,
+          43.3
+        ],
+        "sha256": "ef7d1b6bf2155a900329fbca0f515ba945a728c5a5552fdbcf8b75a707609d93"
+      },
+      {
+        "size": 1000,
+        "query": "mountains",
+        "results": 20,
+        "sql": 1011,
+        "median_ms": 455.57,
+        "samples_ms": [
+          455.57,
+          610.64,
+          496.18,
+          392.66,
+          455.19,
+          440.72,
+          543.23
+        ],
+        "sha256": "2de4998b58d48a2e9218a194bafe7370312d980515d8a3ca6b4b843f34b337d4"
+      },
+      {
+        "size": 1000,
+        "query": "latest",
+        "results": 20,
+        "sql": 51,
+        "median_ms": 16.5,
+        "samples_ms": [
+          20.58,
+          16.45,
+          15.92,
+          16.5,
+          19.2,
+          16.5,
+          17.94
+        ],
+        "sha256": "d6d1f9961c2f2a262afda78c6b2b64ee4525b7e2a51445be52c5b9ba5a594872"
+      },
+      {
+        "size": 1000,
+        "query": "mountains disputed",
+        "results": 20,
+        "sql": 1007,
+        "median_ms": 375.69,
+        "samples_ms": [
+          354.34,
+          401.75,
+          375.69,
+          503.73,
+          353.99,
+          389.45,
+          333.89
+        ],
+        "sha256": "63fb867b070555e9f7f05421db7cddd9111ddb863ee53e4643ab449d93416248"
+      }
+    ]
+  },
+  "after": {
+    "database": "sqlite",
+    "version": "3.55.0",
+    "rows": [
+      {
+        "size": 10,
+        "query": "mountains",
+        "results": 10,
+        "sql": 5,
+        "median_ms": 5.59,
+        "samples_ms": [
+          5.74,
+          4.7,
+          6.61,
+          5.59,
+          6.09,
+          4.99,
+          4.7
+        ],
+        "sha256": "4cf9974364fcaa36e066ba1c02f2737745cbdfd139a4db0bd489da2537fc7f9a"
+      },
+      {
+        "size": 10,
+        "query": "latest",
+        "results": 10,
+        "sql": 3,
+        "median_ms": 3.03,
+        "samples_ms": [
+          3.35,
+          3.03,
+          3.39,
+          3.24,
+          2.69,
+          2.95,
+          2.71
+        ],
+        "sha256": "e49fe376194155d9a0b30d1594ff0f98e466cd8f5eabae1b1874bc9808682a09"
+      },
+      {
+        "size": 10,
+        "query": "mountains disputed",
+        "results": 5,
+        "sql": 5,
+        "median_ms": 4.67,
+        "samples_ms": [
+          4.87,
+          4.67,
+          4.66,
+          5.05,
+          4.38,
+          4.51,
+          4.68
+        ],
+        "sha256": "4c3098f115265e13dadd5fbe765a9e7da3f206710a0d9ef945bf35017e8b8d16"
+      },
+      {
+        "size": 100,
+        "query": "mountains",
+        "results": 20,
+        "sql": 5,
+        "median_ms": 19.7,
+        "samples_ms": [
+          21.62,
+          19.7,
+          18.51,
+          18.54,
+          16.95,
+          21.86,
+          23.94
+        ],
+        "sha256": "f69fbe0ee030e8e10716e8eab19da086015a6f58b3422d90da16a024e96c12cf"
+      },
+      {
+        "size": 100,
+        "query": "latest",
+        "results": 20,
+        "sql": 3,
+        "median_ms": 4.54,
+        "samples_ms": [
+          4.92,
+          4.49,
+          4.85,
+          4.47,
+          4.81,
+          4.54,
+          4.52
+        ],
+        "sha256": "e179ba08006cd96e65bd5806bf377b2815691d89f7f0ada41fe6766351a19d84"
+      },
+      {
+        "size": 100,
+        "query": "mountains disputed",
+        "results": 20,
+        "sql": 5,
+        "median_ms": 14.06,
+        "samples_ms": [
+          13.38,
+          28.48,
+          15.09,
+          15.13,
+          14.06,
+          12.74,
+          13.43
+        ],
+        "sha256": "ef7d1b6bf2155a900329fbca0f515ba945a728c5a5552fdbcf8b75a707609d93"
+      },
+      {
+        "size": 1000,
+        "query": "mountains",
+        "results": 20,
+        "sql": 5,
+        "median_ms": 135.22,
+        "samples_ms": [
+          139.82,
+          148.66,
+          135.22,
+          129.37,
+          144.01,
+          126.74,
+          129.21
+        ],
+        "sha256": "2de4998b58d48a2e9218a194bafe7370312d980515d8a3ca6b4b843f34b337d4"
+      },
+      {
+        "size": 1000,
+        "query": "latest",
+        "results": 20,
+        "sql": 3,
+        "median_ms": 3.64,
+        "samples_ms": [
+          3.63,
+          3.4,
+          3.4,
+          3.64,
+          3.76,
+          3.74,
+          4.16
+        ],
+        "sha256": "d6d1f9961c2f2a262afda78c6b2b64ee4525b7e2a51445be52c5b9ba5a594872"
+      },
+      {
+        "size": 1000,
+        "query": "mountains disputed",
+        "results": 20,
+        "sql": 5,
+        "median_ms": 75.53,
+        "samples_ms": [
+          75.2,
+          74.15,
+          132.42,
+          93.24,
+          72.12,
+          75.53,
+          78.56
+        ],
+        "sha256": "63fb867b070555e9f7f05421db7cddd9111ddb863ee53e4643ab449d93416248"
+      }
+    ]
+  }
+}

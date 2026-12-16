@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from app.models import FactCheck, Post, Reel
+from app.models import Post, Reel
+from app.modules.search import repository
 from app.modules.search.embeddings import EmbeddingService
 from flask import current_app
 
@@ -705,42 +706,19 @@ class AiSearchService:
         combined = []
         limit_value = intent.limit or self.STRUCTURED_ONLY_DEFAULT_LIMIT
 
-        if "post" in content_types:
-            posts = self._build_content_query(
-                Post, intent, require_embeddings=False, candidate_limit=limit_value
+        for kind, model in (("post", Post), ("reel", Reel)):
+            if kind not in content_types:
+                continue
+            rows = self._build_content_query(
+                model, intent, require_embeddings=False, candidate_limit=limit_value
             ).all()
-            for post in posts:
-                fact_check = post.fact_checks.order_by(
-                    FactCheck.created_at.desc()
-                ).first()
-                if not self._fact_check_matches(intent, fact_check):
-                    continue
+            for item, fact_check in rows:
                 combined.append(
                     {
-                        "created_at": post.created_at or datetime.min,
+                        "created_at": item.created_at or datetime.min,
                         "payload": {
-                            **post.to_dict(fact_check=fact_check),
-                            "content_type": "post",
-                        },
-                    }
-                )
-
-        if "reel" in content_types:
-            reels = self._build_content_query(
-                Reel, intent, require_embeddings=False, candidate_limit=limit_value
-            ).all()
-            for reel in reels:
-                fact_check = reel.fact_checks.order_by(
-                    FactCheck.created_at.desc()
-                ).first()
-                if not self._fact_check_matches(intent, fact_check):
-                    continue
-                combined.append(
-                    {
-                        "created_at": reel.created_at or datetime.min,
-                        "payload": {
-                            **reel.to_dict(fact_check=fact_check),
-                            "content_type": "reel",
+                            **item.to_dict(fact_check=fact_check),
+                            "content_type": kind,
                         },
                     }
                 )
@@ -836,7 +814,7 @@ class AiSearchService:
                 "scope": sorted(content_types),
             }
 
-        results = self._hydrate_results(top_results, intent)
+        results = self._hydrate_results(top_results)
         # Pass expanded_query to keyword filter for better validation
         results = self._filter_results_by_keywords(
             results,
@@ -901,21 +879,6 @@ class AiSearchService:
                 candidate_limit=self.AI_SEARCH_DEFAULT_CANDIDATE_LIMIT,
             ).all()
 
-        posts = [
-            p
-            for p in posts
-            if self._fact_check_matches(
-                intent, p.fact_checks.order_by(FactCheck.created_at.desc()).first()
-            )
-        ]
-        reels = [
-            r
-            for r in reels
-            if self._fact_check_matches(
-                intent, r.fact_checks.order_by(FactCheck.created_at.desc()).first()
-            )
-        ]
-
         return posts, reels
 
     def _prepare_embeddings(self, posts, reels):
@@ -951,49 +914,25 @@ class AiSearchService:
 
         return prepared
 
-    def _hydrate_results(self, top_results, intent: StructuredIntent):
-        post_ids = [
-            content_id
-            for content_id, content_type, _ in top_results
-            if content_type == "post"
-        ]
-        reel_ids = [
-            content_id
-            for content_id, content_type, _ in top_results
-            if content_type == "reel"
-        ]
-
-        posts_map = {}
-        if post_ids:
-            posts = Post.query.filter(Post.id.in_(post_ids)).all()
-            fact_checks = (
-                FactCheck.query.filter(FactCheck.post_id.in_(post_ids))
-                .order_by(FactCheck.created_at.asc())
+    def _hydrate_results(self, top_results):
+        payloads = {}
+        for kind, model in (("post", Post), ("reel", Reel)):
+            ids = [cid for cid, content_type, _ in top_results if content_type == kind]
+            if not ids:
+                continue
+            rows = (
+                repository.result_query(model, self.user.id)
+                .filter(model.id.in_(ids))
                 .all()
             )
-            fc_map = {fc.post_id: fc for fc in fact_checks}
-            for post in posts:
-                posts_map[post.id] = post.to_dict(fact_check=fc_map.get(post.id))
+            for item, fact_check in rows:
+                payloads[(kind, item.id)] = item.to_dict(fact_check=fact_check)
 
-        reels_map = {}
-        if reel_ids:
-            reels = Reel.query.filter(Reel.id.in_(reel_ids)).all()
-            fact_checks = (
-                FactCheck.query.filter(FactCheck.reel_id.in_(reel_ids))
-                .order_by(FactCheck.created_at.asc())
-                .all()
-            )
-            fc_map = {fc.reel_id: fc for fc in fact_checks}
-            for reel in reels:
-                reels_map[reel.id] = reel.to_dict(fact_check=fc_map.get(reel.id))
-
+        # Preserve the scorer's ordering, including overlapping post and reel IDs.
         results = []
         for content_id, content_type, similarity in top_results:
-            if content_type == "post" and content_id in posts_map:
-                payload = posts_map[content_id]
-            elif content_type == "reel" and content_id in reels_map:
-                payload = reels_map[content_id]
-            else:
+            payload = payloads.get((content_type, content_id))
+            if payload is None:
                 continue
 
             payload["similarity_score"] = round(similarity, 3)
@@ -1168,10 +1107,12 @@ class AiSearchService:
         require_embeddings: bool,
         candidate_limit: int | None,
     ):
-        query = model.query.filter(model.user_id == self.user.id)
-
-        if require_embeddings and hasattr(model, "embedding"):
-            query = query.filter(model.embedding.isnot(None))
+        query = repository.candidate_query(
+            model,
+            self.user.id,
+            intent.fact_check_status,
+            embeddings_only=require_embeddings,
+        )
 
         if intent.verification_status:
             query = query.filter(
@@ -1216,16 +1157,6 @@ class AiSearchService:
             )
 
         return query.limit(limit_value)
-
-    @staticmethod
-    def _fact_check_matches(
-        intent: StructuredIntent, fact_check: FactCheck | None
-    ) -> bool:
-        if not intent.fact_check_status:
-            return True
-        if not fact_check:
-            return False
-        return (fact_check.status or "").lower() == intent.fact_check_status.lower()
 
     def _load_embedding_service(self) -> EmbeddingService:
         try:
