@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from app.models import Post, Reel
-from app.modules.search import repository
+from app.modules.search import repository, vectors
 from app.modules.search.embeddings import EmbeddingService
 from flask import current_app
 
@@ -750,11 +750,25 @@ class AiSearchService:
         if not query_embedding:
             raise RuntimeError("Failed to generate query embedding")
 
-        posts_with_embeddings, reels_with_embeddings = self._get_embeddings_for_content(
-            intent, content_types
-        )
+        if vectors.enabled():
+            similarities, candidate_count = vectors.rank(
+                self.user.id, intent, content_types, query_embedding, self.MAX_RESULTS
+            )
+            has_candidates = candidate_count > 0
+        else:
+            posts, reels = self._get_embeddings_for_content(intent, content_types)
+            has_candidates = bool(posts or reels)
+            content_embeddings = self._prepare_embeddings(posts, reels)
+            candidate_count = len(content_embeddings)
+            similarities = (
+                embedding_service.batch_similarity_search(
+                    query_embedding, content_embeddings
+                )
+                if candidate_count
+                else []
+            )
 
-        if not posts_with_embeddings and not reels_with_embeddings:
+        if not has_candidates:
             message = (
                 "No content matched the structured filters you provided."
                 if intent.structured_filters
@@ -772,11 +786,7 @@ class AiSearchService:
                 "scope": sorted(content_types),
             }
 
-        content_embeddings = self._prepare_embeddings(
-            posts_with_embeddings, reels_with_embeddings
-        )
-
-        if not content_embeddings:
+        if not candidate_count:
             return {
                 "results": [],
                 "query": self.query,
@@ -789,9 +799,6 @@ class AiSearchService:
                 "scope": sorted(content_types),
             }
 
-        similarities = embedding_service.batch_similarity_search(
-            query_embedding, content_embeddings
-        )
         top_results = [
             (content_id, content_type, similarity)
             for content_id, content_type, similarity in similarities
@@ -836,7 +843,7 @@ class AiSearchService:
             "structured_filters": intent.applied_filters,
             "scope": sorted(content_types),
             "optimization_stats": {
-                "total_with_embeddings": len(content_embeddings),
+                "total_with_embeddings": candidate_count,
                 "final_results": len(results),
                 "avg_similarity": round(
                     sum(sim for _, _, sim in top_results) / len(top_results), 3
@@ -1114,34 +1121,7 @@ class AiSearchService:
             embeddings_only=require_embeddings,
         )
 
-        if intent.verification_status:
-            query = query.filter(
-                model.verification_status == intent.verification_status
-            )
-
-        if intent.processing_status and hasattr(model, "processing_status"):
-            query = query.filter(model.processing_status == intent.processing_status)
-
-        if intent.is_edited is not None and hasattr(model, "is_edited"):
-            query = query.filter(model.is_edited.is_(intent.is_edited))
-
-        if intent.date_from:
-            query = query.filter(model.created_at >= intent.date_from)
-
-        if intent.date_to:
-            query = query.filter(model.created_at <= intent.date_to)
-
-        if intent.min_likes is not None and hasattr(model, "likes_count"):
-            query = query.filter(model.likes_count >= intent.min_likes)
-
-        if intent.max_likes is not None and hasattr(model, "likes_count"):
-            query = query.filter(model.likes_count <= intent.max_likes)
-
-        if intent.min_comments is not None and hasattr(model, "comments_count"):
-            query = query.filter(model.comments_count >= intent.min_comments)
-
-        if intent.max_comments is not None and hasattr(model, "comments_count"):
-            query = query.filter(model.comments_count <= intent.max_comments)
+        query = repository.apply_filters(query, model, intent)
 
         if intent.order == "asc":
             query = query.order_by(model.created_at.asc())

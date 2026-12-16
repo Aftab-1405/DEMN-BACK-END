@@ -365,10 +365,11 @@ The `holistic_verifier.py` module includes:
 
 ### AI Search (Semantic + Structured)
 
-The search system combines:
-1. **Structured filters** - Date ranges, verification status, content type
-2. **Semantic search** - Vector embeddings (768-dim) for content similarity
-3. **Query expansion** - AI-powered synonym expansion for better recall
+Search applies author and content filters before cosine ranking. PostgreSQL
+can rank all matching posts and reels using the optional pgvector migration.
+SQLite and unmigrated databases retain the Python scorer. See the
+[setup, rollback and benchmark instructions](docs/native-vector-search.md).
+Structured-only searches bypass vector ranking.
 
 ---
 

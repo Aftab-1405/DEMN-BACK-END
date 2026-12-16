@@ -41,6 +41,9 @@ class Config:
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # auto detects the optional PostgreSQL migration once per application.
+    AI_SEARCH_BACKEND = os.getenv("AI_SEARCH_BACKEND", "auto").strip().lower()
+
     # ─── AUTH FLOW: JWT Configuration ─── Access token (15min), refresh token (7 days), query param for SSE
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "jwt-secret-key-change-in-production")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)

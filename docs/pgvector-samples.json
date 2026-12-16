@@ -1,0 +1,117 @@
+{
+  "cases": [
+    {
+      "size": 10,
+      "python_read_ms": [
+        1.167,
+        0.851,
+        1,
+        0.909,
+        0.842,
+        0.615,
+        0.769
+      ],
+      "native_rank_ms": [
+        1.38,
+        1.301,
+        1.018,
+        1.105,
+        0.667,
+        0.876,
+        0.702
+      ],
+      "json_embedding_bytes": 30920,
+      "python_rows": 10,
+      "matching_top_ids": 10,
+      "python_score_ms": [
+        1.52,
+        1.334,
+        1.319,
+        1.235,
+        1.114,
+        1.176,
+        1.051
+      ],
+      "median_python_read_ms": 0.851,
+      "median_python_score_ms": 1.235,
+      "median_native_rank_ms": 1.018
+    },
+    {
+      "size": 100,
+      "python_read_ms": [
+        1.808,
+        1.443,
+        1.744,
+        2.029,
+        1.557,
+        1.402,
+        1.366
+      ],
+      "native_rank_ms": [
+        1.96,
+        1.14,
+        1.679,
+        1.386,
+        1.413,
+        3.122,
+        1.127
+      ],
+      "json_embedding_bytes": 309200,
+      "python_rows": 100,
+      "matching_top_ids": 20,
+      "python_score_ms": [
+        18.649,
+        12.372,
+        12.49,
+        12.443,
+        11.936,
+        12.721,
+        12.109
+      ],
+      "median_python_read_ms": 1.557,
+      "median_python_score_ms": 12.443,
+      "median_native_rank_ms": 1.413
+    },
+    {
+      "size": 1000,
+      "python_read_ms": [
+        9.798,
+        9.582,
+        20.536,
+        11.5,
+        10.8,
+        8.49,
+        7.782
+      ],
+      "native_rank_ms": [
+        7.094,
+        8.278,
+        12.046,
+        7.292,
+        8.576,
+        6.478,
+        7.021
+      ],
+      "json_embedding_bytes": 3091596,
+      "python_rows": 1000,
+      "matching_top_ids": 20,
+      "python_score_ms": [
+        165.206,
+        127.964,
+        119.611,
+        128.022,
+        131.085,
+        119.16,
+        123.023
+      ],
+      "median_python_read_ms": 9.798,
+      "median_python_score_ms": 127.964,
+      "median_native_rank_ms": 7.292
+    }
+  ],
+  "engine": {
+    "version": "PostgreSQL 19.0 (PGlite 0.6.3) on wasm32-unknown-emscripten, compiled by emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a), 32-bit",
+    "extversion": "0.8.7"
+  },
+  "checks": "Migration, repeat migration, invalid vectors, updates, author isolation, latest status, single type, best match beyond cap and rollback passed"
+}
